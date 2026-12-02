@@ -69,6 +69,17 @@ RUN env UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTA
     && chmod -R a+rX /opt/ms-playwright \
     && playwright --version | grep -q "${PLAYWRIGHT_VERSION}" \
     && ls /opt/ms-playwright/firefox-*/firefox/firefox >/dev/null
+
+# ZedDocs writing coach (doc-editor E27, architect spec 2026-12-02-writing-coach.md): spaCy and the small
+# English model in their own venv, hash-pinned. doc-editor's `just check` runs its Python tests with
+# /opt/zeddocs-coach/venv/bin/python; fleet workers cannot pip install. The lock is a copy of
+# doc-editor's coach/requirements.txt (a doc-editor test compares the installed versions with it).
+COPY zeddocs-coach-requirements.txt /opt/zeddocs-coach/requirements.txt
+RUN env UV_PYTHON_INSTALL_DIR=/opt/uv/python uv venv --python 3.13 /opt/zeddocs-coach/venv \
+    && env UV_PYTHON_INSTALL_DIR=/opt/uv/python uv pip install --python /opt/zeddocs-coach/venv/bin/python \
+       --require-hashes --no-deps -r /opt/zeddocs-coach/requirements.txt \
+    && chmod -R a+rX /opt/zeddocs-coach \
+    && /opt/zeddocs-coach/venv/bin/python -I -c "import spacy; assert spacy.__version__ == '3.8.18'; spacy.load('en_core_web_sm')"
 # Install asdf — used ONLY as the installer for Erlang/Elixir at build time. It is not on PATH
 # at runtime: its bin/asdf resolves ../lib relative to the symlink (so /usr/local/bin/asdf broke),
 # and its shims need a per-user .tool-versions + ASDF_DATA_DIR that the agent user never had.
