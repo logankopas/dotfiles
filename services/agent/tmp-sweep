@@ -1,0 +1,40 @@
+#!/bin/sh
+# tmp-sweep: delete what is older than three days from the container's /tmp, forever.
+# Why: 2026-12-02 a test suite left 1.3 million folders (about 240 GB) in /tmp and filled
+# the host disk. Run by supervisord (conf.d/tmp-sweep.conf) as root.
+#
+# A file or symlink goes when BOTH its modification time and its change time are older
+# than TMP_SWEEP_FILE_MIN minutes (default 4320 = 3 days). The change time is checked so
+# a freshly extracted archive, whose files carry old modification times, is left alone.
+# A directory goes only when it is empty and untouched for TMP_SWEEP_DIR_MIN minutes
+# (default 1440 = 1 day), so nested empty folders disappear over the next few passes.
+# Sockets, pipes and devices are never touched. It never leaves the /tmp filesystem.
+#
+# Usage: tmp-sweep [--once]
+set -u
+DIR="${TMP_SWEEP_DIR:-/tmp}"
+FILE_MIN="${TMP_SWEEP_FILE_MIN:-4320}"
+DIR_MIN="${TMP_SWEEP_DIR_MIN:-1440}"
+INTERVAL="${TMP_SWEEP_INTERVAL_S:-21600}"
+
+case "$DIR" in
+  /tmp|/tmp/*) ;;
+  *) echo "tmp-sweep: refusing to sweep $DIR (only /tmp or below)" >&2; exit 2 ;;
+esac
+case "$DIR" in *..*) echo "tmp-sweep: refusing a path with '..'" >&2; exit 2 ;; esac
+[ -d "$DIR" ] || { echo "tmp-sweep: $DIR is not a directory" >&2; exit 2; }
+
+sweep() {
+  files=$(find "$DIR" -xdev -mindepth 1 \( -type f -o -type l \) \
+            -mmin "+$FILE_MIN" -cmin "+$FILE_MIN" -print -delete 2>/dev/null | wc -l)
+  dirs=$(find "$DIR" -xdev -depth -mindepth 1 -type d -empty \
+            -mmin "+$DIR_MIN" -print -delete 2>/dev/null | wc -l)
+  free=$(df -h --output=avail "$DIR" | tail -1 | tr -d ' ')
+  echo "$(date '+%F %T %Z') tmp-sweep: removed $files files and $dirs empty directories from $DIR; $free free"
+}
+
+if [ "${1:-}" = "--once" ]; then sweep; exit 0; fi
+while :; do
+  sweep
+  sleep "$INTERVAL"
+done

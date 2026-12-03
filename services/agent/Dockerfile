@@ -238,5 +238,13 @@ COPY supervisord.conf /etc/supervisor/supervisord.conf
 COPY postgres.conf /etc/supervisor/conf.d/postgres.conf
 # Pin: concurrent doc-editor gates need max_connections 300 (alm-qabfs); fail the build without it.
 RUN grep -q -- '-c max_connections=300' /etc/supervisor/conf.d/postgres.conf
+
+# tmp-sweep: deletes what is older than three days from /tmp every six hours (Logan, 2026-12-03:
+# a test suite's leftovers in /tmp filled the host disk). supervisord runs it as root.
+COPY tmp-sweep /usr/local/bin/tmp-sweep
+COPY tmp-sweep.conf /etc/supervisor/conf.d/tmp-sweep.conf
+RUN chmod 0755 /usr/local/bin/tmp-sweep && sh -n /usr/local/bin/tmp-sweep \
+    && TMP_SWEEP_DIR=/home /usr/local/bin/tmp-sweep --once 2>&1 | grep -q 'refusing to sweep' \
+    && /usr/local/bin/tmp-sweep --once | grep -q 'tmp-sweep: removed'
 COPY entrypoint.sh /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]
