@@ -1,0 +1,18 @@
+# Garage: the local S3-compatible object store for doc-editor/ZedDocs development and tests
+# (seats/architect/specs/2026-12-08-e28-blobs-in-buckets.md). Single node, localhost only: no port is
+# published. The rpc_secret below is a development constant, like the postgres/postgres password:
+# it protects nothing, because the RPC port listens on 127.0.0.1 and there is one node.
+metadata_dir = "/home/agent/workspace/.garage/meta"
+data_dir = "/home/agent/workspace/.garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+rpc_bind_addr = "127.0.0.1:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "127.0.0.1:3900"
+
+[admin]
+api_bind_addr = "127.0.0.1:3903"

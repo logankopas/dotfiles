@@ -45,6 +45,17 @@ RUN curl -fsSL "https://github.com/dolthub/dolt/releases/download/v${DOLT_VERSIO
     && install -m 0755 "/tmp/dolt-linux-$(dpkg --print-architecture)/bin/dolt" /usr/local/bin/dolt \
     && rm -rf /tmp/dolt-linux-* \
     && dolt version | grep -q "${DOLT_VERSION}"
+# Garage (pinned): a local S3-compatible object store, so doc-editor's S3 blob adapter is tested
+# against a real server (architect spec 2026-12-08-e28-blobs-in-buckets; Logan: "treat it like
+# postgres"). One static musl binary from the project's own release host; the checksum is the one
+# measured when this line was written (2026-12-08). supervisord runs it (conf.d/garage.conf).
+ARG GARAGE_VERSION=2.5.0
+ARG GARAGE_SHA256=2ff667286217cd73ebcb1c03af993822365000441dfe31a80cb64c5189a9dea8
+RUN curl -fsSL -o /tmp/garage "https://garagehq.deuxfleurs.fr/_releases/v${GARAGE_VERSION}/x86_64-unknown-linux-musl/garage" \
+    && echo "${GARAGE_SHA256}  /tmp/garage" | sha256sum -c - \
+    && install -m 0755 /tmp/garage /usr/local/bin/garage \
+    && rm -f /tmp/garage \
+    && garage --version | grep -q "v${GARAGE_VERSION}"
 # uv (pinned) and Ansible for provisioning the ZedDocs VM (MVP spec §14). ansible-core >= 2.18 needs
 # Python >= 3.11 on the controller and the image's python3 is 3.10, so uv installs its own Python
 # under /opt/uv (world-readable, every user) and runs ansible-core from that.
@@ -238,6 +249,11 @@ COPY supervisord.conf /etc/supervisor/supervisord.conf
 COPY postgres.conf /etc/supervisor/conf.d/postgres.conf
 # Pin: concurrent doc-editor gates need max_connections 300 (alm-qabfs); fail the build without it.
 RUN grep -q -- '-c max_connections=300' /etc/supervisor/conf.d/postgres.conf
+
+# Garage: config and supervisord program (see the Garage section above).
+COPY garage.toml /etc/garage.toml
+COPY garage.conf /etc/supervisor/conf.d/garage.conf
+RUN grep -q -- '--single-node --default-access-key' /etc/supervisor/conf.d/garage.conf
 
 # tmp-sweep: deletes what is older than three days from /tmp every six hours (Logan, 2026-12-03:
 # a test suite's leftovers in /tmp filled the host disk). supervisord runs it as root.

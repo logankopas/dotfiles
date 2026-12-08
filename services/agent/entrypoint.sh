@@ -106,6 +106,10 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     rm -f "$PWFILE"
 fi
 
+# Garage data (Dockerfile: Garage section; supervisord runs it from conf.d/garage.conf). On the
+# workspace so buckets survive rebuilds; Garage initialises an empty directory itself.
+install -d -o agent -g agent -m 700 /home/agent/workspace/.garage /home/agent/workspace/.garage/meta /home/agent/workspace/.garage/data
+
 # PID 1 from here on: reaps orphans, runs the programs the [include] globs find, and on
 # `docker stop` stops each one within its stopwaitsecs (compose stop_grace_period covers it).
 exec /usr/bin/supervisord -n -c /etc/supervisor/supervisord.conf
